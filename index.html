@@ -1,17 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>AI Image Gender Detector | Gender Detection From Image</title>
-
-    <meta charset="latin-1">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Free AI image gender detector. Pick a portrait photo and a neural network running in your browser takes a guess in seconds.">
     <meta name="author" content="Stan Ermokhin">
+    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#fbfbf4" media="(prefers-color-scheme: light)">
 
-    <link rel="icon" type="image/x-icon" href="/images/favicon.ico"/>
-    <link rel="stylesheet" href="new.css">
+    <link rel="icon" type="image/x-icon" href="/images/favicon.ico">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net">
+    <link rel="preconnect" href="https://evacuateenclose.com">
+    <link rel="preconnect" href="https://www.googletagmanager.com">
+    <link rel="stylesheet" href="main.css">
 
     <!-- GOOGLE DISCOVERY -->
-    <meta name="google-site-verification" content="o3Hh4I57OXKLaxcbpEwDSBUrX1b5S01RQb3PtjEqr2U"/>
+    <meta name="google-site-verification" content="o3Hh4I57OXKLaxcbpEwDSBUrX1b5S01RQb3PtjEqr2U">
     <!-- END GOOGLE DISCOVERY -->
 
     <!-- Google tag (gtag.js) -->
@@ -28,63 +34,68 @@
         gtag('config', 'G-DD79C684T9');
     </script>
 
-    <!-- TensorFlow.JS -->
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@2.0.0/dist/tf.min.js"></script>
+    <!-- TensorFlow.JS + app code. Deferred: no longer blocks first paint, order is preserved. -->
+    <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@2.0.0/dist/tf.min.js"></script>
+    <script defer src="./index.js"></script>
 </head>
 <body>
-<header>
-    <h2><span>AI Image Gender Detector</span></h2>
+
+<header class="hero wrap">
+    <h1>
+        <span class="thin">AI image</span>
+        <span class="bold">Gender <mark>Detector</mark></span>
+    </h1>
+    <p class="lede">Pick a portrait, hit evaluate, and let a neural network take a guess.</p>
+    <ul class="chips">
+        <li class="chip chip-live">Runs in your browser</li>
+        <li class="chip">Free</li>
+        <li class="chip">Just for fun</li>
+    </ul>
 </header>
 
-<section class="tablinks">
-    <script>
-        function openPage(pageName, elmnt) {
-            let i, tabcontent, tablinks;
+<main class="wrap">
 
-            // Hide all tab content
-            tabcontent = document.getElementsByClassName("tabcontent");
-            for (i = 0; i < tabcontent.length; i++) {
-                tabcontent[i].style.display = "none";
-            }
+    <!-- ============ TOOL ============ -->
+    <section class="card" aria-labelledby="tool-title">
+        <h2 id="tool-title" class="visually-hidden">Evaluate a photo</h2>
 
-            // Remove active class from all tabs
-            tablinks = document.getElementsByClassName("tablink");
-            for (i = 0; i < tablinks.length; i++) {
-                tablinks[i].classList.remove("active-tab");
-            }
+        <noscript>
+            <p class="noscript">Sorry, you seem to have disabled JavaScript. This service relies heavily on it.</p>
+        </noscript>
 
-            // Show selected tab + mark active
-            document.getElementById(pageName).style.display = "block";
-            elmnt.classList.add("active-tab");
-        }
-    </script>
-    <button class="tablink" onclick="openPage('left-tab', this)" id="defaultOpen">Genders</button>
-    <button class="tablink" onclick="openPage('middle-tab', this)">Support</button>
-    <button class="tablink" onclick="openPage('right-tab', this)">Notice</button>
-    <button class="tablink" onclick="openPage('right2-tab', this)">About</button>
-</section>
-<section class="upper">
+        <input type="file" id="file-input" class="visually-hidden" accept="image/*">
+        <label for="file-input" id="dropzone" class="dropzone">
+            <img id="fileImage" class="preview" alt="">
+            <span class="dz-empty">
+                <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor"
+                     stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/>
+                    <circle cx="12" cy="13" r="3.5"/>
+                </svg>
+                <span class="dz-title">Choose a photo</span>
+                <span class="dz-hint">
+                    <span class="dz-hint-touch">Tap to use your gallery or camera</span>
+                    <span class="dz-hint-drag">or drag &amp; drop it here</span>
+                </span>
+            </span>
+            <span class="dz-change">Change photo</span>
+        </label>
 
+        <button type="button" id="upload-button" class="btn btn-primary" disabled>Evaluate gender</button>
 
-    <div id="left-tab" class="tabcontent">
-        <div id="input" class="emphasis">
-
-            <label for="file-input" id="input-label">Provide Your Image File For Gender Evaluation:</label><br>
-            <input type="file"
-                   class="button-17"
-                   id="file-input"
-                   onchange="myApp.previewFile()"
-                   onclick="myApp.onClickWarmUp()"
-                   accept=".png, .jpg, .jpeg, .bmp, .gif"><br>
-            <input type="button"
-                   class="button-17"
-                   role="button"
-                   id="upload-button"
-                   onclick="myApp.processImage()"
-                   value="Evaluate Gender">
-
+        <div id="result" class="result" data-state="idle" role="status">
+            <p id="result-kicker" class="result-kicker">Your result will appear here</p>
+            <p id="result-value" class="result-value">&mdash;</p>
         </div>
-        <ul class="not-list">
+
+        <p class="meta">Neural network version: <span id="model_version">&ndash;</span></p>
+    </section>
+    <p class="fineprint">Entertainment only. Results are probabilistic and never definitive.</p>
+
+    <!-- ============ AD (300x250, space reserved) ============ -->
+    <aside class="ad" aria-label="Advertisement">
+        <span class="ad-label">Advertisement</span>
+        <div class="ad-slot ad-rect">
             <script>
                 atOptions = {
                     'key': 'da7dd44f9b031c04039ff5d662992e73',
@@ -95,36 +106,79 @@
                 };
             </script>
             <script src="https://evacuateenclose.com/da7dd44f9b031c04039ff5d662992e73/invoke.js"></script>
-        </ul>
-        <div id="output" class="emphasis">
-            <p id="serverMsg"></p>
-            <noscript>Sorry, you seem to have disabled JavaScript. This service relies heavily on it.</noscript>
-            <img height="" width="" src="" alt="" id="fileImage">
-            <p>
-                Current neural network version: <i id="model_version">to be acquired on evaluation</i>
-            </p>
-            <p>
-                Check out this open source AI scanner for your texts (by the same author): <a href="https://text-prism.github.io/">Text Prism AI</a>
-            </p>
         </div>
-    </div>
-    <div id="middle-tab" class="tabcontent">
-        <div class="emphasis">
-            <p>Donate via a third party provider by following the link:</p>
-            <a href="https://nowpayments.io/donation/superficial" target="_blank" rel="noreferrer noopener">
-                <img src="https://nowpayments.io/images/embeds/donation-button-white.svg"
-                     alt="Cryptocurrency & Bitcoin donation button by NOWPayments">
-            </a>
-            <p>Alternatively, to support the developers of this service, consider using the affiliate links.</p>
-        </div>
-    </div>
-    <div id="right-tab" class="tabcontent">
-        <div class="emphasis">
-            <h5>
-                ADVERTISEMENT DISCLAIMER
-            </h5>
-            <ul class="not-list">
-                <li>
+    </aside>
+
+    <!-- ============ SUPPORT ============ -->
+    <section class="card support" aria-labelledby="support-title">
+        <h2 id="support-title">Support the project</h2>
+        <p>Donate via a third party provider by following the link:</p>
+        <a class="donate" href="https://nowpayments.io/donation/superficial" target="_blank" rel="noreferrer noopener">
+            <img src="https://nowpayments.io/images/embeds/donation-button-white.svg"
+                 alt="Cryptocurrency &amp; Bitcoin donation button by NOWPayments"
+                 height="56" loading="lazy" decoding="async">
+        </a>
+        <p>Alternatively, to support the developers of this service, consider using the affiliate links.</p>
+        <!-- affiliate links: add them here -->
+    </section>
+
+    <!-- ============ INFO PANELS (replace the old tabs) ============ -->
+    <section class="panels" aria-label="More information">
+
+        <details class="panel">
+            <summary>About the model</summary>
+            <div class="panel-body">
+                <h3>Dataset and training</h3>
+                <ul>
+                    <li>The network was trained on a meaningfully sized publicly available set of images. Several data
+                        augmentation techniques were used.
+                    </li>
+                    <li>The employed classification learning algorithm strives to look for features that make "male"
+                        faces different from "female" ones.
+                        I.e., when the served result yields "female", it means that the neural net failed to recognize
+                        these distinct features.
+                        However, since all neural networks function as a "black box" mechanism, certainty is not
+                        guaranteed.
+                    </li>
+                    <li>The dataset consisted of such images where the single human face takes up a great proportion of
+                        the image (portrait).
+                    </li>
+                    <li>Gender detection from images relies on the technologies listed below.</li>
+                </ul>
+
+                <h3>Initial tech stack</h3>
+                <ul class="tags">
+                    <li>Python 3.10</li>
+                    <li>FastAPI</li>
+                    <li>HTML</li>
+                    <li>CSS</li>
+                    <li>JavaScript</li>
+                    <li>TensorFlow</li>
+                    <li>AioFiles</li>
+                    <li>Pydantic</li>
+                    <li>Docker</li>
+                    <li>Serverless infrastructure</li>
+                </ul>
+
+                <h3>Current tech stack</h3>
+                <p>This is a client-side only application now. While the model weights are in the repository (and
+                    therefore, technically, on the back-end side), the computations are happening in-browser.
+                    There is no database in the colloquial sense.</p>
+                <p><i>Powered by:</i></p>
+                <ul class="tags">
+                    <li>HTML</li>
+                    <li>CSS</li>
+                    <li>JavaScript</li>
+                    <li>TensorFlow.JS</li>
+                </ul>
+            </div>
+        </details>
+
+        <details class="panel">
+            <summary>Notice &amp; terms</summary>
+            <div class="panel-body">
+                <h3>Advertisement disclaimer</h3>
+                <p>
                     Advertisements presented to anyone who visits this website or the accompanying code repository
                     (including, but not limited to, images, texts, links, codes, or other types of content)
                     are delivered via a third party provider,
@@ -134,150 +188,98 @@
                     for the contents of the advertisements displayed therein,
                     nor are they responsible for anyone's interactions with these advertisements
                     or any consequences resulting from such interactions.
-                </li>
-            </ul>
-        </div>
-        <div class="emphasis">
-            <h5>
-                BY USING THIS WEBSITE, YOU CONSENT TO THE CONDITIONS LISTED BELOW
-            </h5>
-            <h5>
-                USER AGREEMENT AND SECURITY NOTICE
-            </h5>
-            <ol>
-                <li>
-                    "Using" this website is defined as clicking any button,
-                    as well as any interaction with the servers' URI and/or URL.
-                </li>
-                <li>
-                    For all intents and purposes, the term "gender" refers to the biological definition,
-                    i.e. male or female.
-                </li>
-                <li>
-                    Each file attached will be processed through a deep learning neural network.
-                </li>
-                <li>
-                    When the file has been processed,
-                    it may or may not be attempted to be deleted.
-                </li>
-                <li>
-                    It may also be used for future training of the aforementioned network,
-                    as well as any new learning algorithm,
-                    whether it be a different neural network or any other algorithm.
-                </li>
-                <li>
-                    The processing of the file includes, but is not limited to:
-                    <ol type="a">
-                        <li>Evaluation through a computerized neural network,</li>
-                        <li>Temporary save of the file for the time of evaluation.</li>
-                    </ol>
-                </li>
-                <li>
-                    The version of the neural network currently in use,
-                    as well as any possible versions, does not guarantee 100% accurate or definitive results.
-                </li>
-                <li>
-                    The probabilistic nature of neural networks must be taken into account in its full capacity.
-                </li>
-                <li>
-                    The developers, creators, hosting services and/or server owners are in no way responsible
-                    for the contents of the files that are uploaded through this service.
-                </li>
-                <li>
-                    This service is intended strictly for entertainment, recreational, and comedic purposes.
-                    It does not reflect the views of the creators and is not intended to discriminate, demean,
-                    or cause offense. Output results should not be interpreted as definitive, factual, or malicious.
-                </li>
-                <li>
-                    All content presented to the user of this service is copyrighted with the copyright holder name
-                    specified under the main UI area; except where third party software is used. The license pertaining
-                    to the source code and additional
-                    conditions is available at:
-                    <a target="_blank" rel="noopener noreferrer"
-                       href="https://raw.githubusercontent.com/ai-serve/ai-serve.github.io/refs/heads/master/LICENSE.md">
-                        LICENSE.MD</a>
-                </li>
-                <li>
-                    The Advertisement Disclaimer displayed prior to this emphasis is fully incorporated herein.
-                </li>
-            </ol>
-        </div>
-        <div class="emphasis">
-            <h5>
-                IF YOU DO NOT AGREE TO OR OPPOSE ANY OF THESE TERMS, PLEASE LEAVE THIS WEBSITE IMMEDIATELY.
-            </h5>
-        </div>
+                </p>
+
+                <h3>By using this website, you consent to the conditions listed below</h3>
+                <h3>User agreement and security notice</h3>
+                <ol>
+                    <li>
+                        "Using" this website is defined as clicking any button,
+                        as well as any interaction with the servers' URI and/or URL.
+                    </li>
+                    <li>
+                        For all intents and purposes, the term "gender" refers to the biological definition,
+                        i.e. male or female.
+                    </li>
+                    <li>
+                        Each file attached will be processed through a deep learning neural network.
+                    </li>
+                    <li>
+                        When the file has been processed,
+                        it may or may not be attempted to be deleted.
+                    </li>
+                    <li>
+                        It may also be used for future training of the aforementioned network,
+                        as well as any new learning algorithm,
+                        whether it be a different neural network or any other algorithm.
+                    </li>
+                    <li>
+                        The processing of the file includes, but is not limited to:
+                        <ol type="a">
+                            <li>Evaluation through a computerized neural network,</li>
+                            <li>Temporary save of the file for the time of evaluation.</li>
+                        </ol>
+                    </li>
+                    <li>
+                        The version of the neural network currently in use,
+                        as well as any possible versions, does not guarantee 100% accurate or definitive results.
+                    </li>
+                    <li>
+                        The probabilistic nature of neural networks must be taken into account in its full capacity.
+                    </li>
+                    <li>
+                        The developers, creators, hosting services and/or server owners are in no way responsible
+                        for the contents of the files that are uploaded through this service.
+                    </li>
+                    <li>
+                        This service is intended strictly for entertainment, recreational, and comedic purposes.
+                        It does not reflect the views of the creators and is not intended to discriminate, demean,
+                        or cause offense. Output results should not be interpreted as definitive, factual, or malicious.
+                    </li>
+                    <li>
+                        All content presented to the user of this service is copyrighted with the copyright holder name
+                        specified under the main UI area; except where third party software is used. The license
+                        pertaining to the source code and additional
+                        conditions is available at:
+                        <a target="_blank" rel="noopener noreferrer"
+                           href="https://raw.githubusercontent.com/ai-serve/ai-serve.github.io/refs/heads/master/LICENSE.md">
+                            LICENSE.MD</a>
+                    </li>
+                    <li>
+                        The Advertisement Disclaimer displayed prior to this emphasis is fully incorporated herein.
+                    </li>
+                </ol>
+                <p class="strong">
+                    IF YOU DO NOT AGREE TO OR OPPOSE ANY OF THESE TERMS, PLEASE LEAVE THIS WEBSITE IMMEDIATELY.
+                </p>
+            </div>
+        </details>
+    </section>
+
+    <aside class="card promo">
+        <p class="promo-kicker">From the same author</p>
+        <p>Check out this open source AI scanner for your texts:
+            <a href="https://text-prism.github.io/">Text Prism AI</a></p>
+    </aside>
+</main>
+
+<footer class="author">&copy; 2023&ndash;2026 | Stanislav (Stan) Ermokhin</footer>
+
+<!-- ============ ANCHOR AD (320x50, fixed, space reserved) ============ -->
+<aside class="anchor-ad" aria-label="Advertisement">
+    <div class="ad-slot ad-banner">
+        <script>
+            atOptions = {
+                'key': '4e408e7bc0c1e20378b3858350aa657c',
+                'format': 'iframe',
+                'height': 50,
+                'width': 320,
+                'params': {}
+            };
+        </script>
+        <script src="https://evacuateenclose.com/4e408e7bc0c1e20378b3858350aa657c/invoke.js"></script>
     </div>
-    <div id="right2-tab" class="tabcontent">
-        <div class="emphasis">
-            <h5>DATASET AND TRAINING</h5>
-            <ul class="not-list">
-                <li>The network was trained on a meaningfully sized publicly available set of images. Several data
-                    augmentation techniques were used.
-                </li>
-                <li>The employed classification learning algorithm strives to look for features that make "male" faces
-                    different from "female" ones.
-                    I.e., when the served result yields "female", it means that the neural net failed to recognize these
-                    distinct features.
-                    However, since all neural networks function as a "black box" mechanism, certainty is not guaranteed.
-                </li>
-                <li>The dataset consisted of such images where the single human face takes up a great proportion of the
-                    image (portrait).
-                </li>
-                <li>
-                    Gender detection from images relies on the technologies listed below.
-                </li>
-            </ul>
-        </div>
-        <div class="emphasis">
-            <h5>INITIAL TECH STACK</h5>
-            <ul class="not-list">
-                <li>Python 3.10</li>
-                <li>FastAPI</li>
-                <li>HTML, CSS, JavaScript</li>
-                <li>TensorFlow, AioFiles, Pydantic</li>
-                <li>Docker</li>
-                <li>Serverless infrastructure</li>
-            </ul>
-        </div>
-        <div class="emphasis">
-            <h5>CURRENT TECH STACK</h5>
-            <ul class="not-list">
-                <li>
-                    <p>This is a client-side only application now. While the model weights are in the repository (and
-                        therefore, technically, on the back-end side), the computations are happening in-browser.
-                        There is no database in the colloquial sense.
-                    </p>
-                    <p><i>Powered by:</i></p></li>
-                <li>HTML, CSS, JavaScript</li>
-                <li>TensorFlow.JS</li>
-            </ul>
-        </div>
-    </div>
-    <script>document.getElementById("defaultOpen").click();</script>
-    <script src="./index.js"></script>
-</section>
+</aside>
 
-
-<section class="lower">
-    <ul class="advertisement not-list">
-        <li>
-            <script>
-                atOptions = {
-                    'key': '4e408e7bc0c1e20378b3858350aa657c',
-                    'format': 'iframe',
-                    'height': 50,
-                    'width': 320,
-                    'params': {}
-                };
-            </script>
-            <script src="https://evacuateenclose.com/4e408e7bc0c1e20378b3858350aa657c/invoke.js"></script>
-        </li>
-    </ul>
-</section>
-
-<section class="author">
-    &copy; 2023–2026 | Stanislav (Stan) Ermokhin
-</section>
 </body>
 </html>

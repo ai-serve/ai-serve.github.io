@@ -3,112 +3,173 @@ class MyModel {
     constructor() {
         this.modelUrl = "./model/model.json";
         this.modelVersion = "4.2.1";
-        tf.setBackend("webgl");
-        console.log("Tensorflow backend: " + tf.getBackend());
-
+        this.model = null;
+        this.loading = null;
     }
 
-    async loadModel() {
-        this.model = await tf.loadGraphModel(this.modelUrl);
+    /** Loads and warms up the model once. Safe to call repeatedly. */
+    load() {
+        if (!this.loading) {
+            this.loading = (async () => {
+                try {
+                    await tf.setBackend("webgl");
+                } catch (e) {
+                    console.warn("WebGL unavailable, using default backend", e);
+                }
+                await tf.ready();
+                console.log("Tensorflow backend: " + tf.getBackend());
+
+                this.model = await tf.loadGraphModel(this.modelUrl);
+
+                const warmup = this.model.predict(tf.zeros([1, 224, 224, 3]));
+                const res = await warmup.data();
+                warmup.dispose();
+                console.log("Warmed up!!! Result for zeros: " + res);
+            })().catch((err) => {
+                this.loading = null; // allow a retry
+                throw err;
+            });
+        }
+        return this.loading;
     }
 
     /**
-     * Takes an ImageData object and reshapes it to fit the model
-     * @param {tf.tensor} pixelData
+     * Resizes an image tensor to the model's input: [1, 224, 224, 3]
+     * @param {tf.Tensor3D} pixelData
      */
-    async preprocessImage(pixelData) {
+    preprocessImage(pixelData) {
         const targetDim = 224;
-
-        let tensor = tf.image.resizeBilinear(pixelData, [targetDim, targetDim]);
-        tensor = tensor.expandDims(0); // Reshape again to fit training model [N:=1, 224, 224, 3]
-
-        return tensor;
+        return tf.tidy(() =>
+            tf.image.resizeBilinear(pixelData, [targetDim, targetDim]).expandDims(0)
+        );
     }
 
     /**
-     * Takes an ImageData objects and predict a character
-     * @param {ImageData} pixelData
+     * @param {tf.Tensor3D} pixelData
      * @param {number} threshold
-     * @returns {string | void} gender
+     * @returns {Promise<"male" | "female">}
      */
     async getPredict(pixelData, threshold = 0.649) {
-
-        const preprocessedInput = await this.preprocessImage(pixelData);
-
-        const result = this.model.predict(preprocessedInput);
-        const gender = result.data().then(res => {
-                return res > threshold ? "male" : "female";
-            }
-        );
-
-        return gender;
-
+        const input = this.preprocessImage(pixelData);
+        const output = this.model.predict(input);
+        const [score] = await output.data();
+        input.dispose();
+        output.dispose();
+        return score > threshold ? "male" : "female";
     }
 }
 
 class PredictionApp {
 
-    constructor(fileId = "file-input",
-                imgId = "fileImage",
-                serverMsgId = "serverMsg") {
-
-        this.imgId = imgId;
-        this.serverMsgId = serverMsgId;
-        this.fileId = fileId;
-        this.resultElement = document.getElementById(this.serverMsgId);
+    constructor() {
         this.model = new MyModel();
 
+        this.input = document.getElementById("file-input");
+        this.dropzone = document.getElementById("dropzone");
+        this.img = document.getElementById("fileImage");
+        this.button = document.getElementById("upload-button");
+        this.result = document.getElementById("result");
+        this.kicker = document.getElementById("result-kicker");
+        this.value = document.getElementById("result-value");
+        this.versionEl = document.getElementById("model_version");
+
+        this.objectUrl = null;
+        this.imageReady = false;
+        this.busy = false;
+
+        this.img.onload = () => {
+            this.imageReady = true;
+            this.dropzone.classList.add("has-image");
+            this.button.disabled = false;
+        };
+        this.img.onerror = () => {
+            this.imageReady = false;
+            this.dropzone.classList.remove("has-image");
+            this.setState("error", "Couldn't read that image. Try a JPG or PNG.", "\u2014");
+        };
+
+        // Start fetching the model as soon as the user reaches for the file picker
+        this.input.addEventListener("click", () => this.warmUp());
+        this.input.addEventListener("change", () => this.previewFile());
+        this.button.addEventListener("click", () => this.processImage());
+        this.bindDragAndDrop();
     }
 
-    async onClickWarmUp(event = null) {
-        if (!this.model.model) {
-            this.model.loadModel().then(() => {
-                const warmupResult = this.model.model.predict(tf.zeros([1, 224, 224, 3]));
-                warmupResult.data().then(res =>
-                    console.log(
-                        "Warmed up!!! Result for zeros: " + res));
-                warmupResult.dispose();
-            });
+    warmUp() {
+        this.model.load().catch((err) => console.error("Model failed to load", err));
+    }
 
+    setState(state, kicker, value) {
+        this.result.dataset.state = state;
+        this.kicker.textContent = kicker;
+        this.value.textContent = value;
+    }
+
+    previewFile() {
+        const file = this.input.files && this.input.files[0];
+        if (!file) return; // picker was cancelled
+
+        this.warmUp();
+
+        if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+        this.objectUrl = URL.createObjectURL(file);
+
+        this.imageReady = false;
+        this.button.disabled = true;
+        this.setState("idle", "Your result will appear here", "\u2014");
+        this.img.src = this.objectUrl;
+    }
+
+    async processImage() {
+        if (!this.imageReady || this.busy) return;
+
+        this.busy = true;
+        this.button.disabled = true;
+        this.setState("busy", "Processing image\u2026", "\u2026");
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); // let the UI paint
+
+        let tfImg = null;
+        try {
+            await this.model.load();
+            tfImg = tf.browser.fromPixels(this.img);
+            const prediction = await this.model.getPredict(tfImg);
+            this.showPrediction(prediction);
+        } catch (err) {
+            console.error(err);
+            this.setState("error", "Something went wrong. Try again or use another image.", "\u2014");
+        } finally {
+            if (tfImg) tfImg.dispose();
+            this.busy = false;
+            this.button.disabled = false;
         }
-    }
-
-    async previewFile(event = null) {
-
-        const preview = document.getElementById(this.imgId);
-        const files = document.getElementById(this.fileId);
-
-        if (files) {
-
-            const file = files.files[0];
-
-            const reader = new FileReader();
-            reader.onload = () => {
-                preview.src = reader.result.toString(); // show image in <img> tag
-
-            };
-
-            document.getElementById(this.serverMsgId).innerHTML = "";
-            reader.readAsDataURL(file);
-        }
-    }
-
-    async processImage(event = null) {
-
-        this.modelVersionToDisplay = this.model.modelVersion;
-        this.resultElement.innerHTML = "Processing Image ...";
-
-        const image = document.getElementById(this.imgId);
-        const tfImg = tf.browser.fromPixels(image);
-        const result = await this.model.getPredict(tfImg);
-        tfImg.dispose();
-        this.showPrediction(result);
     }
 
     showPrediction(prediction) {
-        document.getElementById("model_version").innerHTML = this.modelVersionToDisplay;
-        document.getElementById(this.serverMsgId).innerHTML = "This is a picture of a " + prediction;
+        this.versionEl.textContent = this.model.modelVersion;
+        this.setState("done", "This is a picture of a", prediction);
+    }
+
+    bindDragAndDrop() {
+        const dz = this.dropzone;
+        ["dragenter", "dragover"].forEach((type) =>
+            dz.addEventListener(type, (e) => {
+                e.preventDefault();
+                dz.classList.add("is-over");
+            })
+        );
+        ["dragleave", "drop"].forEach((type) =>
+            dz.addEventListener(type, (e) => {
+                e.preventDefault();
+                dz.classList.remove("is-over");
+            })
+        );
+        dz.addEventListener("drop", (e) => {
+            const files = e.dataTransfer && e.dataTransfer.files;
+            if (!files || !files[0] || !files[0].type.startsWith("image/")) return;
+            this.input.files = files;
+            this.previewFile();
+        });
     }
 }
 
-let myApp = new PredictionApp;
+let myApp = new PredictionApp();
